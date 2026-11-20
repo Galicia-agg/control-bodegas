@@ -105,5 +105,7 @@ class DemoSeeder extends Seeder
             'destination_phone' => '2366-7788',
             'carrier_id' => $moto->id,
         ], $operator);
+
+        $this->call(RoutesDemoSeeder::class);
     }
 }

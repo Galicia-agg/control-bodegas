@@ -4,6 +4,7 @@ use App\Http\Controllers\CarrierController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
+use App\Http\Controllers\DeliveryRouteController;
 use App\Http\Controllers\RateController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\RoleController;
@@ -38,6 +39,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('ingresos/{receipt}', [ReceiptController::class, 'show'])->middleware('can:receipts.view')->name('receipts.show');
 
     Route::get('entregas', [DeliveryController::class, 'index'])->middleware('can:deliveries.view')->name('deliveries.index');
+    Route::get('rutas', DeliveryRouteController::class)->middleware('can:deliveries.view')->name('deliveries.routes');
     Route::get('ingresos/{receipt}/entregas/nueva', [DeliveryController::class, 'create'])->middleware('can:deliveries.create')->name('deliveries.create');
     Route::post('ingresos/{receipt}/entregas', [DeliveryController::class, 'store'])->middleware('can:deliveries.create')->name('deliveries.store');
     Route::get('entregas/{delivery}', [DeliveryController::class, 'show'])->middleware('can:deliveries.view')->name('deliveries.show');

@@ -6,6 +6,7 @@ import {
     PackageCheck,
     PackageOpen,
     Receipt,
+    Route,
     Truck,
     Wallet,
     ShieldCheck,
@@ -29,7 +30,10 @@ import { usePermissions } from '@/composables/usePermissions';
 import { dashboard } from '@/routes';
 import { index as carriersIndex } from '@/routes/carriers';
 import { index as customersIndex } from '@/routes/customers';
-import { index as deliveriesIndex } from '@/routes/deliveries';
+import {
+    index as deliveriesIndex,
+    routes as deliveryRoutes,
+} from '@/routes/deliveries';
 import { index as ratesIndex } from '@/routes/rates';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { index as rolesIndex } from '@/routes/roles';
@@ -58,6 +62,12 @@ const navigation: NavGroup[] = [
                 title: 'Entregas',
                 href: deliveriesIndex(),
                 icon: PackageOpen,
+                can: 'deliveries.view',
+            },
+            {
+                title: 'Rutas',
+                href: deliveryRoutes(),
+                icon: Route,
                 can: 'deliveries.view',
             },
             {
