@@ -48,8 +48,6 @@ class DemoSeeder extends Seeder
         $first = $reception->register([
             'customer_id' => $customers[0]->id,
             'warehouse_id' => $central->id,
-            'transport_mode' => 'maritimo',
-            'transport_document' => 'MSCU7788123',
             'duca' => '4-2026-001234',
             'carrier' => 'MSC',
             'origin' => 'Shanghái, China (Puerto Quetzal)',
@@ -65,8 +63,6 @@ class DemoSeeder extends Seeder
         $second = $reception->register([
             'customer_id' => $customers[1]->id,
             'warehouse_id' => $norte->id,
-            'transport_mode' => 'aereo',
-            'transport_document' => '176-12345678',
             'duca' => '4-2026-001301',
             'carrier' => 'Avianca Cargo',
             'origin' => 'Miami, EE. UU.',
@@ -81,8 +77,6 @@ class DemoSeeder extends Seeder
         $reception->register([
             'customer_id' => $customers[2]->id,
             'warehouse_id' => $central->id,
-            'transport_mode' => 'terrestre',
-            'transport_document' => 'CP-558812',
             'duca' => '4-2026-001377',
             'carrier' => 'Transportes del Istmo',
             'origin' => 'Ciudad de México, México',
@@ -110,7 +104,6 @@ class DemoSeeder extends Seeder
             'destination_address' => '6a Avenida 12-34, Zona 10, Ciudad de Guatemala',
             'destination_phone' => '2366-7788',
             'carrier_id' => $moto->id,
-            'scheduled_at' => Carbon::now()->addDay()->toDateTimeString(),
         ], $operator);
     }
 }

@@ -39,8 +39,6 @@ class ReceiptTest extends TestCase
         return $this->actingAs($this->admin)->post(route('receipts.store'), $overrides + [
             'customer_id' => $this->customer->id,
             'warehouse_id' => $this->warehouse->id,
-            'transport_mode' => 'maritimo',
-            'transport_document' => 'MSCU1234567',
             'duca' => '4-123456',
             'units' => [['type' => 'contenedor', 'description' => 'Contenedor 40 HC']],
         ]);

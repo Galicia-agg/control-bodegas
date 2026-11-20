@@ -4,7 +4,6 @@ import { ArrowLeft, PackageOpen, Printer } from '@lucide/vue';
 import { computed } from 'vue';
 import ReceiptStatusBadge from '@/components/ReceiptStatusBadge.vue';
 import StatusPill from '@/components/StatusPill.vue';
-import TransportModeBadge from '@/components/TransportModeBadge.vue';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import {
@@ -17,8 +16,6 @@ import type { Accrual, Receipt, StorageUnit } from '@/types';
 
 const props = defineProps<{
     receipt: Receipt;
-    modeLabel: string;
-    documentLabel: string;
     statusLabel: string;
     accrual: Accrual | null;
     canDeliver: boolean;
@@ -148,19 +145,9 @@ const totals = computed(() => {
                     </p>
                 </div>
                 <div class="rounded-lg bg-muted/50 p-4">
-                    <p class="text-xs text-muted-foreground">Transporte</p>
-                    <TransportModeBadge
-                        :mode="receipt.transport_mode"
-                        class="font-semibold"
-                    />
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ documentLabel }}:
-                        <span class="font-mono">{{
-                            receipt.transport_document ?? '—'
-                        }}</span>
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        Transportista: {{ receipt.carrier ?? '—' }}
+                    <p class="text-xs text-muted-foreground">Transportista</p>
+                    <p class="text-sm font-semibold">
+                        {{ receipt.carrier ?? '—' }}
                     </p>
                 </div>
                 <div class="rounded-lg bg-muted/50 p-4">

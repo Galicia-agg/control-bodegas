@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\ReceiptStatus;
 use App\Enums\StorageUnitStatus;
 use App\Enums\StorageUnitType;
-use App\Enums\TransportMode;
 use App\Http\Requests\ReceiptRequest;
 use App\Models\Customer;
 use App\Models\Receipt;
@@ -27,7 +26,6 @@ class ReceiptController extends Controller
         $user = $request->user();
         $search = $request->string('search')->trim()->value();
         $status = $request->enum('status', ReceiptStatus::class);
-        $mode = $request->enum('mode', TransportMode::class);
         $warehouse = $request->integer('warehouse') ?: null;
 
         $receipts = Receipt::query()
@@ -37,11 +35,9 @@ class ReceiptController extends Controller
             ->withCount(['units as stored_units_count' => fn ($q) => $q->where('status', 'almacenado')])
             ->when($search, fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('folio', "%{$search}%")
-                ->orWhereLike('transport_document', "%{$search}%")
                 ->orWhereLike('duca', "%{$search}%")
                 ->orWhereHas('customer', fn ($q) => $q->whereLike('name', "%{$search}%"))))
             ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($mode, fn ($q) => $q->where('transport_mode', $mode))
             ->when($warehouse, fn ($q) => $q->where('warehouse_id', $warehouse))
             ->latest('received_at')
             ->latest('id')
@@ -51,9 +47,8 @@ class ReceiptController extends Controller
         return Inertia::render('receipts/Index', [
             'receipts' => $receipts,
             'statuses' => ReceiptStatus::options(),
-            'modes' => TransportMode::options(),
             'warehouses' => Warehouse::accessibleBy($user)->orderBy('name')->get(['id', 'code', 'name']),
-            'filters' => ['search' => $search, 'status' => $status?->value, 'mode' => $mode?->value, 'warehouse' => $warehouse],
+            'filters' => ['search' => $search, 'status' => $status?->value, 'warehouse' => $warehouse],
         ]);
     }
 
@@ -64,7 +59,6 @@ class ReceiptController extends Controller
         return Inertia::render('receipts/Create', [
             'customers' => Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'tax_id']),
             'warehouses' => Warehouse::accessibleBy($user)->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
-            'modes' => TransportMode::options(),
             'unitTypes' => StorageUnitType::options(),
         ]);
     }
@@ -94,8 +88,6 @@ class ReceiptController extends Controller
 
         return Inertia::render('receipts/Show', [
             'receipt' => $receipt,
-            'modeLabel' => $receipt->transport_mode->label(),
-            'documentLabel' => $receipt->transport_mode->documentLabel(),
             'statusLabel' => $receipt->status->label(),
             'canDeliver' => $request->user()->can('deliveries.create') && $receipt->units->contains(fn ($u) => $u->status === StorageUnitStatus::Stored),
             'accrual' => $request->user()->can('rates.view') ? $billing->storageAccrual($receipt) : null,

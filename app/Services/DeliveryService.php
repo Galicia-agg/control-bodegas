@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @phpstan-type DeliveryData array{unit_ids: array<int, int|string>, type: string, recipient_name: string, recipient_document?: string|null, notes?: string|null, carrier_id?: int|string|null, scheduled_at?: string|null, destination_address?: string|null, destination_phone?: string|null, delivery_fee?: float|int|string|null, paid?: bool, payment_method?: string|null, payment_reference?: string|null}
+ * @phpstan-type DeliveryData array{unit_ids: array<int, int|string>, type: string, recipient_name: string, recipient_document?: string|null, notes?: string|null, carrier_id?: int|string|null, destination_address?: string|null, destination_phone?: string|null, delivery_fee?: float|int|string|null, paid?: bool, payment_method?: string|null, payment_reference?: string|null}
  */
 class DeliveryService
 {
@@ -73,7 +73,6 @@ class DeliveryService
                 'destination_address' => $home ? ($data['destination_address'] ?? null) : null,
                 'destination_phone' => $home ? ($data['destination_phone'] ?? null) : null,
                 'released_at' => $now,
-                'scheduled_at' => $home ? ($data['scheduled_at'] ?? null) : null,
                 'completed_at' => $home ? null : $now,
                 'notes' => $data['notes'] ?? null,
             ]);

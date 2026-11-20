@@ -157,10 +157,6 @@ const statusError = computed(
                     </p>
                     <p class="text-xs text-muted-foreground">
                         {{ delivery.destination_phone ?? '' }}
-                        <template v-if="delivery.scheduled_at">
-                            · Programada
-                            {{ formatDateTime(delivery.scheduled_at) }}
-                        </template>
                     </p>
                 </div>
                 <div

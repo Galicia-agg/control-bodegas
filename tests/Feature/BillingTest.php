@@ -40,7 +40,6 @@ class BillingTest extends TestCase
         return app(ReceptionService::class)->register([
             'customer_id' => $this->customer->id,
             'warehouse_id' => Warehouse::factory()->create()->id,
-            'transport_mode' => 'maritimo',
             'received_at' => $receivedAt,
             'units' => $units,
         ], $this->admin);

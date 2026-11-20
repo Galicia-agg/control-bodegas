@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property DeliveryStatus $status
  * @property CarbonInterface $released_at
  */
-#[Fillable(['folio', 'receipt_id', 'user_id', 'carrier_id', 'type', 'status', 'recipient_name', 'recipient_document', 'destination_address', 'destination_phone', 'released_at', 'scheduled_at', 'completed_at', 'proof_note', 'notes'])]
+#[Fillable(['folio', 'receipt_id', 'user_id', 'carrier_id', 'type', 'status', 'recipient_name', 'recipient_document', 'destination_address', 'destination_phone', 'released_at', 'completed_at', 'proof_note', 'notes'])]
 class Delivery extends Model
 {
     /**
@@ -32,7 +32,6 @@ class Delivery extends Model
             'type' => DeliveryType::class,
             'status' => DeliveryStatus::class,
             'released_at' => 'datetime',
-            'scheduled_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
     }

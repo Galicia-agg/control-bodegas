@@ -52,7 +52,6 @@ class AuthorizationTest extends TestCase
         $data = fn (Warehouse $warehouse) => [
             'customer_id' => $customer->id,
             'warehouse_id' => $warehouse->id,
-            'transport_mode' => 'maritimo',
             'units' => [['type' => 'contenedor']],
         ];
 

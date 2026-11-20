@@ -45,7 +45,7 @@ Contraseña de todos: `password`
 ## Módulos
 
 - **Panel**: ingresos activos, unidades almacenadas, pendiente de cobrar, entregas a domicilio activas y actividad de 14 días.
-- **Ingresos**: recepción de contenedores, furgones o carga aérea para un cliente, con tipo de transporte, BL/guía aérea/carta de porte, DUCA, transportista y origen. Folio `ING-000001`…
+- **Ingresos**: recepción de contenedores, furgones o carga aérea para un cliente, con DUCA, transportista y origen. Folio `ING-000001`…
 - **Unidades de almacenaje**: contenedor, palet, caja o bulto en jerarquía, con código propio, piezas, peso, volumen y ubicación.
 - **Tarifas**: almacenaje (por unidad y día, con días libres), manejo (por unidad entregada) y entrega a domicilio (por entrega). Una tarifa por cliente o por tipo de unidad tiene prioridad sobre la general.
 - **Entregas**: retiro en bodega o a domicilio, parcial o total (`ENT-000001`…). Domicilio: transportista, destino, y seguimiento programada → en ruta → entregada, con constancia. Se puede cancelar mientras no esté cobrada.

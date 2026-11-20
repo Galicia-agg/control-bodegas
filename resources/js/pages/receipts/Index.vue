@@ -7,7 +7,6 @@ import PageHeader from '@/components/PageHeader.vue';
 import Pagination from '@/components/Pagination.vue';
 import ReceiptStatusBadge from '@/components/ReceiptStatusBadge.vue';
 import SearchInput from '@/components/SearchInput.vue';
-import TransportModeBadge from '@/components/TransportModeBadge.vue';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
@@ -31,12 +30,10 @@ defineOptions({
 const props = defineProps<{
     receipts: Paginated<Receipt>;
     statuses: { value: string; label: string }[];
-    modes: { value: string; label: string }[];
     warehouses: WarehouseOption[];
     filters: {
         search: string;
         status: string | null;
-        mode: string | null;
         warehouse: number | null;
     };
 }>();
@@ -45,7 +42,6 @@ const { can } = usePermissions();
 const { filters } = useFilters(index.url(), {
     search: props.filters.search ?? '',
     status: props.filters.status ?? '',
-    mode: props.filters.mode ?? '',
     warehouse: (props.filters.warehouse ?? '') as number | '',
 });
 </script>
@@ -69,7 +65,7 @@ const { filters } = useFilters(index.url(), {
             <template #toolbar>
                 <SearchInput
                     v-model="filters.search"
-                    placeholder="Folio, cliente, BL/guía o DUCA…"
+                    placeholder="Folio, cliente o DUCA…"
                 />
                 <NativeSelect
                     v-model="filters.status"
@@ -83,16 +79,6 @@ const { filters } = useFilters(index.url(), {
                         :value="s.value"
                     >
                         {{ s.label }}
-                    </option>
-                </NativeSelect>
-                <NativeSelect
-                    v-model="filters.mode"
-                    class="sm:w-40"
-                    aria-label="Filtrar por transporte"
-                >
-                    <option value="">Todo transporte</option>
-                    <option v-for="m in modes" :key="m.value" :value="m.value">
-                        {{ m.label }}
                     </option>
                 </NativeSelect>
                 <NativeSelect
@@ -112,7 +98,6 @@ const { filters } = useFilters(index.url(), {
                     <TableRow>
                         <TableHead>Folio</TableHead>
                         <TableHead>Cliente</TableHead>
-                        <TableHead>Transporte</TableHead>
                         <TableHead>Bodega</TableHead>
                         <TableHead class="text-right">Unidades</TableHead>
                         <TableHead>Estado</TableHead>
@@ -135,14 +120,6 @@ const { filters } = useFilters(index.url(), {
                         <TableCell class="font-medium">{{
                             r.customer.name
                         }}</TableCell>
-                        <TableCell>
-                            <TransportModeBadge :mode="r.transport_mode" />
-                            <span
-                                v-if="r.transport_document"
-                                class="block font-mono text-xs text-muted-foreground"
-                                >{{ r.transport_document }}</span
-                            >
-                        </TableCell>
                         <TableCell class="text-sm">{{
                             r.warehouse.name
                         }}</TableCell>

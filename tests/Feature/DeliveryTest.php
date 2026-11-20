@@ -41,7 +41,6 @@ class DeliveryTest extends TestCase
         $this->receipt = app(ReceptionService::class)->register([
             'customer_id' => Customer::factory()->create()->id,
             'warehouse_id' => Warehouse::factory()->create()->id,
-            'transport_mode' => 'maritimo',
             'received_at' => '2026-10-01 08:00:00',
             'units' => [
                 ['type' => 'contenedor'],

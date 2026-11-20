@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { PackagePlus, Trash2 } from '@lucide/vue';
-import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import FormField from '@/components/FormField.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -26,7 +25,6 @@ defineOptions({
 const props = defineProps<{
     customers: (Option & { tax_id: string | null })[];
     warehouses: WarehouseOption[];
-    modes: { value: string; label: string; document: string }[];
     unitTypes: { value: StorageUnitType; label: string }[];
 }>();
 
@@ -43,8 +41,6 @@ type UnitRow = {
 const form = useForm({
     customer_id: '' as number | '',
     warehouse_id: (props.warehouses[0]?.id ?? '') as number | '',
-    transport_mode: props.modes[0]?.value ?? 'maritimo',
-    transport_document: '',
     duca: '',
     carrier: '',
     origin: '',
@@ -52,12 +48,6 @@ const form = useForm({
     notes: '',
     units: [] as UnitRow[],
 });
-
-const documentLabel = computed(
-    () =>
-        props.modes.find((m) => m.value === form.transport_mode)?.document ??
-        'Documento de transporte',
-);
 
 const typeLabel = (value: string) =>
     props.unitTypes.find((t) => t.value === value)?.label ?? value;
@@ -161,36 +151,6 @@ const submit = () => {
                         id="received_at"
                         v-model="form.received_at"
                         type="datetime-local"
-                    />
-                </FormField>
-                <FormField
-                    label="Tipo de transporte"
-                    for="transport_mode"
-                    :error="form.errors.transport_mode"
-                    required
-                >
-                    <NativeSelect
-                        id="transport_mode"
-                        v-model="form.transport_mode"
-                    >
-                        <option
-                            v-for="m in modes"
-                            :key="m.value"
-                            :value="m.value"
-                        >
-                            {{ m.label }}
-                        </option>
-                    </NativeSelect>
-                </FormField>
-                <FormField
-                    :label="documentLabel"
-                    for="transport_document"
-                    :error="form.errors.transport_document"
-                >
-                    <Input
-                        id="transport_document"
-                        v-model="form.transport_document"
-                        class="font-mono"
                     />
                 </FormField>
                 <FormField

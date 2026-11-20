@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * @phpstan-type UnitData array{type: string, parent_index?: int|string|null, description?: string|null, pieces?: int|string|null, weight_kg?: float|int|string|null, volume_m3?: float|int|string|null, location?: string|null}
- * @phpstan-type ReceiptData array{customer_id: int|string, warehouse_id: int|string, transport_mode: string, transport_document?: string|null, duca?: string|null, carrier?: string|null, origin?: string|null, received_at?: string|null, notes?: string|null, units: array<int, UnitData>}
+ * @phpstan-type ReceiptData array{customer_id: int|string, warehouse_id: int|string, duca?: string|null, carrier?: string|null, origin?: string|null, received_at?: string|null, notes?: string|null, units: array<int, UnitData>}
  */
 class ReceptionService
 {
@@ -31,8 +31,6 @@ class ReceptionService
                 'customer_id' => $data['customer_id'],
                 'warehouse_id' => $data['warehouse_id'],
                 'user_id' => $user->id,
-                'transport_mode' => $data['transport_mode'],
-                'transport_document' => $data['transport_document'] ?? null,
                 'duca' => $data['duca'] ?? null,
                 'carrier' => $data['carrier'] ?? null,
                 'origin' => $data['origin'] ?? null,

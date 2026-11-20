@@ -14,7 +14,6 @@ import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ReceiptStatusBadge from '@/components/ReceiptStatusBadge.vue';
 import StatCard from '@/components/StatCard.vue';
-import TransportModeBadge from '@/components/TransportModeBadge.vue';
 import { usePermissions } from '@/composables/usePermissions';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import { dashboard } from '@/routes';
@@ -263,10 +262,6 @@ const dayLabel = (date: string) =>
                                     {{ r.units_count }} unidad(es)
                                 </p>
                             </div>
-                            <TransportModeBadge
-                                :mode="r.transport_mode"
-                                class="hidden sm:inline-flex"
-                            />
                             <span
                                 class="hidden text-xs whitespace-nowrap text-muted-foreground sm:block"
                                 >{{ formatDateTime(r.received_at) }}</span

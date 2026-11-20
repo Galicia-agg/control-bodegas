@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Enums\StorageUnitType;
-use App\Enums\TransportMode;
 use App\Models\Warehouse;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,8 +26,6 @@ class ReceiptRequest extends FormRequest
         return [
             'customer_id' => ['required', 'integer', Rule::exists('customers', 'id')->where('is_active', true)],
             'warehouse_id' => ['required', 'integer', Rule::in($accessible)],
-            'transport_mode' => ['required', Rule::enum(TransportMode::class)],
-            'transport_document' => ['nullable', 'string', 'max:60'],
             'duca' => ['nullable', 'string', 'max:60'],
             'carrier' => ['nullable', 'string', 'max:150'],
             'origin' => ['nullable', 'string', 'max:150'],
@@ -71,8 +68,6 @@ class ReceiptRequest extends FormRequest
         return [
             'customer_id' => 'cliente',
             'warehouse_id' => 'bodega',
-            'transport_mode' => 'tipo de transporte',
-            'transport_document' => 'documento de transporte',
             'received_at' => 'fecha de recepción',
             'units' => 'unidades',
             'units.*.type' => 'tipo',

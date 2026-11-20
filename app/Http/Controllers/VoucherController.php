@@ -46,7 +46,7 @@ class VoucherController extends Controller
 
         $voucher->load([
             'customer:id,name,tax_id,address',
-            'receipt:id,folio,transport_mode,transport_document,duca',
+            'receipt:id,folio,duca',
             'delivery:id,folio,type,recipient_name',
             'user:id,name',
             'collector:id,name',

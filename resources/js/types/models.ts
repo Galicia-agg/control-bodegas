@@ -37,7 +37,6 @@ export type Customer = {
     receipts_count?: number;
 };
 
-export type TransportMode = 'maritimo' | 'aereo' | 'terrestre';
 export type ReceiptStatus = 'activo' | 'parcial' | 'finalizado';
 export type StorageUnitType = 'contenedor' | 'palet' | 'caja' | 'bulto';
 
@@ -67,8 +66,6 @@ export type Receipt = {
     };
     warehouse: WarehouseOption;
     user: Option;
-    transport_mode: TransportMode;
-    transport_document: string | null;
     duca: string | null;
     carrier: string | null;
     origin: string | null;
@@ -184,8 +181,6 @@ export type Voucher = {
     receipt: {
         id: number;
         folio: string;
-        transport_mode: TransportMode;
-        transport_document: string | null;
         duca: string | null;
     };
     delivery: {
@@ -209,7 +204,6 @@ export type Delivery = {
     destination_address: string | null;
     destination_phone: string | null;
     released_at: string;
-    scheduled_at: string | null;
     completed_at: string | null;
     proof_note: string | null;
     notes: string | null;

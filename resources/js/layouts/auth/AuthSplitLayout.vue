@@ -19,7 +19,7 @@ const features = [
     {
         icon: ArrowLeftRight,
         title: 'Trazabilidad completa',
-        text: 'Cada ingreso con folio, documento de transporte y DUCA.',
+        text: 'Cada ingreso con folio, DUCA y transportista.',
     },
     {
         icon: ShieldCheck,

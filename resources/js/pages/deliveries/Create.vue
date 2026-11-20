@@ -42,7 +42,6 @@ const form = useForm({
     recipient_document: '',
     notes: '',
     carrier_id: '' as number | '',
-    scheduled_at: '',
     destination_address: '',
     destination_phone: '',
     delivery_fee: '',
@@ -137,7 +136,6 @@ const submit = () => {
     form.transform((data) => ({
         ...data,
         carrier_id: data.carrier_id || null,
-        scheduled_at: data.scheduled_at || null,
         delivery_fee: data.delivery_fee === '' ? null : data.delivery_fee,
     }));
     form.post(store.url(props.receipt.id));
@@ -303,17 +301,6 @@ const submit = () => {
                             }}
                         </option>
                     </NativeSelect>
-                </FormField>
-                <FormField
-                    label="Fecha programada"
-                    for="scheduled_at"
-                    :error="form.errors.scheduled_at"
-                >
-                    <Input
-                        id="scheduled_at"
-                        v-model="form.scheduled_at"
-                        type="datetime-local"
-                    />
                 </FormField>
                 <FormField
                     label="Costo de entrega (Q)"
