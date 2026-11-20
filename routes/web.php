@@ -5,6 +5,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryRouteController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RateController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\RoleController;
@@ -49,6 +50,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('cobros', [VoucherController::class, 'index'])->middleware('can:vouchers.view')->name('vouchers.index');
     Route::get('cobros/{voucher}', [VoucherController::class, 'show'])->middleware('can:vouchers.view')->name('vouchers.show');
     Route::post('cobros/{voucher}/pago', [VoucherController::class, 'pay'])->middleware('can:vouchers.collect')->name('vouchers.pay');
+    Route::post('clientes/{customer}/pagos', [PaymentController::class, 'store'])->middleware('can:vouchers.collect')->name('payments.store');
+    Route::get('pagos/{payment}', [PaymentController::class, 'show'])->middleware('can:vouchers.view')->name('payments.show');
 
     Route::get('transportistas', [CarrierController::class, 'index'])->middleware('can:carriers.view')->name('carriers.index');
     Route::middleware('can:carriers.manage')->group(function () {

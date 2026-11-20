@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\DeliveryStatus;
 use App\Enums\DeliveryType;
 use App\Enums\StorageUnitStatus;
-use App\Enums\VoucherStatus;
 use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\Receipt;
@@ -50,7 +49,7 @@ class DashboardController extends Controller
                 'storedUnits' => $storedUnits()->count(),
                 'customers' => Customer::where('is_active', true)->count(),
                 'receiptsToday' => Receipt::visibleTo($user)->whereDate('received_at', today())->count(),
-                'pendingCollection' => $user->can('vouchers.view') ? (float) Voucher::visibleTo($user)->where('status', VoucherStatus::Pending)->sum('total') : null,
+                'pendingCollection' => $user->can('vouchers.view') ? Voucher::balanceOf(Voucher::visibleTo($user)) : null,
                 'activeDeliveries' => Delivery::visibleTo($user)
                     ->where('type', DeliveryType::Home)
                     ->whereIn('status', [DeliveryStatus::Scheduled, DeliveryStatus::OnRoute])

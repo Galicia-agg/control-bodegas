@@ -2,26 +2,33 @@
 
 namespace App\Models;
 
-use App\Enums\PaymentMethod;
 use App\Enums\VoucherStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
  * @property string $folio
  * @property string $total
+ * @property string $paid_amount
+ * @property-read float $balance
  * @property VoucherStatus $status
- * @property PaymentMethod|null $payment_method
  * @property CarbonInterface $issued_at
  */
-#[Fillable(['folio', 'receipt_id', 'delivery_id', 'customer_id', 'user_id', 'total', 'status', 'issued_at', 'paid_at', 'payment_method', 'payment_reference', 'collected_by'])]
+#[Fillable(['folio', 'receipt_id', 'delivery_id', 'customer_id', 'user_id', 'total', 'paid_amount', 'status', 'issued_at', 'paid_at'])]
 class Voucher extends Model
 {
+    /**
+     * @var list<string>
+     */
+    protected $appends = ['balance'];
+
     /**
      * @return array<string, string>
      */
@@ -29,8 +36,8 @@ class Voucher extends Model
     {
         return [
             'total' => 'decimal:2',
+            'paid_amount' => 'decimal:2',
             'status' => VoucherStatus::class,
-            'payment_method' => PaymentMethod::class,
             'issued_at' => 'datetime',
             'paid_at' => 'datetime',
         ];
@@ -69,11 +76,41 @@ class Voucher extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
+     * @return HasMany<PaymentAllocation, $this>
      */
-    public function collector(): BelongsTo
+    public function allocations(): HasMany
     {
-        return $this->belongsTo(User::class, 'collected_by');
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /**
+     * What is still owed on the voucher.
+     *
+     * @return Attribute<float, never>
+     */
+    protected function balance(): Attribute
+    {
+        return Attribute::get(fn () => $this->status === VoucherStatus::Voided ? 0.0 : round((float) $this->total - (float) $this->paid_amount, 2));
+    }
+
+    /**
+     * Vouchers that still have a balance to collect.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOutstanding(Builder $query): void
+    {
+        $query->whereIn('status', VoucherStatus::outstanding());
+    }
+
+    /**
+     * Total still owed on the vouchers of the query.
+     *
+     * @param  Builder<self>  $query
+     */
+    public static function balanceOf(Builder $query): float
+    {
+        return round((float) $query->clone()->outstanding()->sum(DB::raw('total - paid_amount')), 2);
     }
 
     /**

@@ -23,7 +23,10 @@ use Illuminate\Validation\ValidationException;
  */
 class DeliveryService
 {
-    public function __construct(private BillingService $billing) {}
+    public function __construct(
+        private BillingService $billing,
+        private PaymentService $payments,
+    ) {}
 
     /**
      * Release units of a receipt to the customer (partial or total) and issue
@@ -86,24 +89,33 @@ class DeliveryService
             $this->closeEmptyParents($units, $children, $now);
             $this->refreshReceiptStatus($receipt, $units);
 
-            $paid = (bool) ($data['paid'] ?? false);
+            $total = round(array_sum(array_column($lines, 'amount')), 2);
             $voucher = Voucher::create([
                 'folio' => $this->nextFolio(Voucher::class, 'COB'),
                 'receipt_id' => $receipt->id,
                 'delivery_id' => $delivery->id,
                 'customer_id' => $receipt->customer_id,
                 'user_id' => $user->id,
-                'total' => round(array_sum(array_column($lines, 'amount')), 2),
-                'status' => $paid ? VoucherStatus::Paid : VoucherStatus::Pending,
+                'total' => $total,
+                // Nothing to charge (e.g. within free days and no handling rate): settled already.
+                'status' => $total > 0 ? VoucherStatus::Pending : VoucherStatus::Paid,
                 'issued_at' => $now,
-                'paid_at' => $paid ? $now : null,
-                'payment_method' => $paid ? ($data['payment_method'] ?? PaymentMethod::Cash->value) : null,
-                'payment_reference' => $paid ? ($data['payment_reference'] ?? null) : null,
-                'collected_by' => $paid ? $user->id : null,
+                'paid_at' => $total > 0 ? null : $now,
             ]);
 
             foreach ($lines as $line) {
                 $voucher->lines()->create($line);
+            }
+
+            if (($data['paid'] ?? false) && $total > 0) {
+                $this->payments->collect(
+                    $receipt->customer,
+                    $total,
+                    PaymentMethod::from($data['payment_method'] ?? PaymentMethod::Cash->value),
+                    $data['payment_reference'] ?? null,
+                    $user,
+                    $voucher,
+                );
             }
 
             return $delivery;
@@ -147,8 +159,8 @@ class DeliveryService
                 throw ValidationException::withMessages(['status' => 'Solo se pueden cancelar entregas a domicilio programadas o en ruta.']);
             }
 
-            if ($voucher !== null && $voucher->status === VoucherStatus::Paid) {
-                throw ValidationException::withMessages(['status' => 'El comprobante ya fue cobrado; no se puede cancelar la entrega.']);
+            if ($voucher !== null && (float) $voucher->paid_amount > 0) {
+                throw ValidationException::withMessages(['status' => 'El comprobante ya tiene pagos registrados; no se puede cancelar la entrega.']);
             }
 
             $receipt = $delivery->receipt;

@@ -14,6 +14,7 @@ import { pay as payRoute } from '@/routes/vouchers';
 import { index, show } from '@/routes/vouchers';
 import { show as receiptShow } from '@/routes/receipts';
 import { show as deliveryShow } from '@/routes/deliveries';
+import { show as paymentShow } from '@/routes/payments';
 import type { Voucher } from '@/types';
 
 const props = defineProps<{
@@ -32,19 +33,33 @@ const { can } = usePermissions();
 const print = () => window.print();
 
 const form = useForm({
+    amount: props.voucher.balance.toFixed(2),
     payment_method: props.paymentMethods[0]?.value ?? 'efectivo',
     payment_reference: '',
 });
 
 const pay = () =>
-    form.post(payRoute.url(props.voucher.id), { preserveScroll: true });
+    form.post(payRoute.url(props.voucher.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            form.reset('payment_reference');
+            form.amount = props.voucher.balance.toFixed(2);
+        },
+    });
 
-const methodLabel = computed(
-    () =>
-        props.paymentMethods.find(
-            (m) => m.value === props.voucher.payment_method,
-        )?.label ?? '—',
+const isPartial = computed(
+    () => Number(form.amount || 0) < props.voucher.balance,
 );
+
+const canPay = computed(
+    () =>
+        (props.voucher.status === 'pendiente' ||
+            props.voucher.status === 'abonado') &&
+        can('vouchers.collect'),
+);
+
+const methodLabel = (value: string) =>
+    props.paymentMethods.find((m) => m.value === value)?.label ?? value;
 
 const concepts: Record<string, string> = {
     almacenaje: 'Almacenaje',
@@ -140,24 +155,37 @@ const subtotals = computed(() => {
                 </div>
                 <div class="rounded-lg bg-muted/50 p-4">
                     <p class="text-xs text-muted-foreground">Pago</p>
-                    <template v-if="voucher.status === 'pagado'">
-                        <p class="font-semibold">
-                            {{ methodLabel }} ·
-                            {{ formatDateTime(voucher.paid_at) }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Referencia: {{ voucher.payment_reference ?? '—' }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Recibió: {{ voucher.collector?.name ?? '—' }}
-                        </p>
-                    </template>
-                    <p v-else class="text-sm">
-                        {{
-                            voucher.status === 'anulado'
-                                ? 'Comprobante anulado.'
-                                : 'Aún no se ha registrado el pago.'
-                        }}
+                    <p v-if="voucher.status === 'anulado'" class="text-sm">
+                        Comprobante anulado.
+                    </p>
+                    <dl v-else class="mt-1 grid grid-cols-3 gap-2 text-sm">
+                        <div>
+                            <dt class="text-xs text-muted-foreground">Total</dt>
+                            <dd class="font-semibold tabular">
+                                {{ formatCurrency(voucher.total) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Pagado
+                            </dt>
+                            <dd class="font-semibold text-success tabular">
+                                {{ formatCurrency(voucher.paid_amount) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">Saldo</dt>
+                            <dd class="font-semibold tabular">
+                                {{ formatCurrency(voucher.balance) }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p
+                        v-if="voucher.status === 'pagado' && voucher.paid_at"
+                        class="mt-1 text-xs text-muted-foreground"
+                    >
+                        Pagado por completo el
+                        {{ formatDateTime(voucher.paid_at) }}
                     </p>
                 </div>
             </div>
@@ -234,11 +262,73 @@ const subtotals = computed(() => {
             </div>
         </article>
 
+        <section
+            v-if="voucher.allocations?.length"
+            class="overflow-hidden rounded-xl border bg-card shadow-xs"
+        >
+            <h2 class="border-b px-5 py-3 font-semibold">Pagos y abonos</h2>
+            <ul class="divide-y text-sm">
+                <li
+                    v-for="a in voucher.allocations"
+                    :key="a.id"
+                    class="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                >
+                    <div>
+                        <Link
+                            v-if="a.payment"
+                            :href="paymentShow(a.payment.id)"
+                            class="font-mono font-semibold hover:underline"
+                            >{{ a.payment.folio }}</Link
+                        >
+                        <span class="text-muted-foreground">
+                            · {{ methodLabel(a.payment?.method ?? '') }}
+                            <template v-if="a.payment?.reference">
+                                · Ref. {{ a.payment.reference }}
+                            </template>
+                        </span>
+                        <p class="text-xs text-muted-foreground">
+                            {{ formatDateTime(a.payment?.paid_at) }} · Recibió
+                            {{ a.payment?.user?.name ?? '—' }}
+                            <template
+                                v-if="
+                                    a.payment &&
+                                    Number(a.payment.amount) > Number(a.amount)
+                                "
+                            >
+                                · parte de un pago de
+                                {{ formatCurrency(a.payment.amount) }}
+                            </template>
+                        </p>
+                    </div>
+                    <span class="font-semibold tabular">{{
+                        formatCurrency(a.amount)
+                    }}</span>
+                </li>
+            </ul>
+        </section>
+
         <form
-            v-if="voucher.status === 'pendiente' && can('vouchers.collect')"
-            class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-3 print:hidden"
+            v-if="canPay"
+            class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2 xl:grid-cols-4 print:hidden"
             @submit.prevent="pay"
         >
+            <FormField
+                label="Monto a pagar (Q)"
+                for="amount"
+                :error="form.errors.amount"
+                :hint="`Saldo pendiente: ${formatCurrency(voucher.balance)}. Puede ser un abono parcial.`"
+            >
+                <Input
+                    id="amount"
+                    v-model="form.amount"
+                    type="number"
+                    min="0.01"
+                    :max="voucher.balance"
+                    step="0.01"
+                    inputmode="decimal"
+                    required
+                />
+            </FormField>
             <FormField
                 label="Forma de pago"
                 for="payment_method"
@@ -272,7 +362,8 @@ const subtotals = computed(() => {
                     class="w-full"
                 >
                     <Spinner v-if="form.processing" /><Banknote v-else />
-                    Registrar pago de {{ formatCurrency(voucher.total) }}
+                    {{ isPartial ? 'Registrar abono' : 'Registrar pago' }} de
+                    {{ formatCurrency(form.amount || 0) }}
                 </Button>
             </div>
         </form>

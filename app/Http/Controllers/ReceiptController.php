@@ -83,7 +83,7 @@ class ReceiptController extends Controller
             'warehouse:id,code,name',
             'user:id,name',
             'units' => fn ($q) => $q->orderBy('id'),
-            'deliveries' => fn ($q) => $q->latest('released_at')->with('voucher:id,delivery_id,folio,total,status'),
+            'deliveries' => fn ($q) => $q->latest('released_at')->with('voucher:id,delivery_id,folio,total,paid_amount,status'),
         ]);
 
         return Inertia::render('receipts/Show', [

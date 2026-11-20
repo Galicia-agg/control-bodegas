@@ -151,7 +151,10 @@ class DeliveryTest extends TestCase
 
         $voucher = Voucher::firstOrFail();
         $this->assertSame('pagado', $voucher->status->value);
-        $this->assertSame($this->admin->id, $voucher->collected_by);
+        $this->assertSame($voucher->total, $voucher->paid_amount);
+        $payment = $voucher->allocations()->firstOrFail()->payment;
+        $this->assertSame($this->admin->id, $payment->user_id);
+        $this->assertSame('efectivo', $payment->method->value);
 
         $this->deliver([$this->unit('PAL02')->id], ['paid' => true])->assertSessionHasErrors('payment_method');
     }
@@ -162,15 +165,15 @@ class DeliveryTest extends TestCase
         $voucher = Voucher::firstOrFail();
 
         $this->actingAs($this->admin)->post(route('vouchers.pay', $voucher), [
-            'payment_method' => 'transferencia', 'payment_reference' => 'BI-998877',
+            'amount' => $voucher->total, 'payment_method' => 'transferencia', 'payment_reference' => 'BI-998877',
         ])->assertSessionHasNoErrors();
 
         $voucher->refresh();
         $this->assertSame('pagado', $voucher->status->value);
-        $this->assertSame('BI-998877', $voucher->payment_reference);
+        $this->assertSame('BI-998877', $voucher->allocations()->firstOrFail()->payment->reference);
 
-        $this->actingAs($this->admin)->post(route('vouchers.pay', $voucher), ['payment_method' => 'efectivo'])
-            ->assertSessionHasErrors('payment_method');
+        $this->actingAs($this->admin)->post(route('vouchers.pay', $voucher), ['amount' => 1, 'payment_method' => 'efectivo'])
+            ->assertSessionHasErrors('amount');
     }
 
     public function test_home_delivery_flow_and_cancellation(): void
@@ -235,7 +238,7 @@ class DeliveryTest extends TestCase
         $auditor = User::factory()->create()->assignRole('Auditor');
         $this->actingAs($auditor)->get(route('vouchers.show', $voucher))->assertOk();
         $this->actingAs($auditor)->get(route('deliveries.create', $this->receipt))->assertForbidden();
-        $this->actingAs($auditor)->post(route('vouchers.pay', $voucher), ['payment_method' => 'efectivo'])->assertForbidden();
+        $this->actingAs($auditor)->post(route('vouchers.pay', $voucher), ['amount' => 1, 'payment_method' => 'efectivo'])->assertForbidden();
 
         $dispatcher = User::factory()->create()->assignRole('Despachador');
         $dispatcher->warehouses()->attach($this->receipt->warehouse_id);

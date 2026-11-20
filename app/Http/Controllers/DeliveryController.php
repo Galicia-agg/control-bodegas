@@ -31,7 +31,7 @@ class DeliveryController extends Controller
 
         $deliveries = Delivery::query()
             ->visibleTo($request->user())
-            ->with(['receipt:id,folio,customer_id', 'receipt.customer:id,name', 'carrier:id,name', 'voucher:id,delivery_id,folio,total,status'])
+            ->with(['receipt:id,folio,customer_id', 'receipt.customer:id,name', 'carrier:id,name', 'voucher:id,delivery_id,folio,total,paid_amount,status'])
             ->withCount('units')
             ->when($search, fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('folio', "%{$search}%")
@@ -115,7 +115,7 @@ class DeliveryController extends Controller
             'carrier:id,name,kind,driver_name,vehicle_plate,phone',
             'user:id,name',
             'units' => fn ($q) => $q->orderBy('storage_units.id'),
-            'voucher:id,delivery_id,folio,total,status',
+            'voucher:id,delivery_id,folio,total,paid_amount,status',
         ]);
 
         return Inertia::render('deliveries/Show', ['delivery' => $delivery]);

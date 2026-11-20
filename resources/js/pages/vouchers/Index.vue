@@ -88,6 +88,7 @@ const { filters } = useFilters(index.url(), {
                         <TableHead>Ingreso</TableHead>
                         <TableHead>Entrega</TableHead>
                         <TableHead class="text-right">Total</TableHead>
+                        <TableHead class="text-right">Saldo</TableHead>
                         <TableHead>Estado</TableHead>
                         <TableHead>Emitido</TableHead>
                         <TableHead class="w-10"
@@ -117,6 +118,15 @@ const { filters } = useFilters(index.url(), {
                         <TableCell class="text-right font-medium tabular">{{
                             formatCurrency(v.total)
                         }}</TableCell>
+                        <TableCell
+                            class="text-right tabular"
+                            :class="
+                                v.balance > 0
+                                    ? 'font-medium'
+                                    : 'text-muted-foreground'
+                            "
+                            >{{ formatCurrency(v.balance) }}</TableCell
+                        >
                         <TableCell><StatusPill :status="v.status" /></TableCell>
                         <TableCell class="text-sm text-muted-foreground">{{
                             formatDateTime(v.issued_at)

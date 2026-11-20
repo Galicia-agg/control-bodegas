@@ -106,6 +106,6 @@ class DemoSeeder extends Seeder
             'carrier_id' => $moto->id,
         ], $operator);
 
-        $this->call(RoutesDemoSeeder::class);
+        $this->call([RoutesDemoSeeder::class, PaymentsDemoSeeder::class]);
     }
 }

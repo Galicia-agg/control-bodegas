@@ -28,6 +28,10 @@ const config: Record<string, { label: string; class: string }> = {
         label: 'Pendiente de pago',
         class: 'bg-warning/15 text-warning-foreground ring-warning/35 dark:text-warning',
     },
+    abonado: {
+        label: 'Abonado',
+        class: 'bg-info/12 text-info ring-info/25',
+    },
     pagado: {
         label: 'Pagado',
         class: 'bg-success/12 text-success ring-success/25',

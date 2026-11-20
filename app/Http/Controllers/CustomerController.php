@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaymentMethod;
 use App\Enums\ReceiptStatus;
 use App\Enums\VoucherStatus;
 use App\Models\Customer;
+use App\Models\Payment;
 use App\Models\Receipt;
 use App\Models\Voucher;
 use App\Services\BillingService;
@@ -51,10 +53,13 @@ class CustomerController extends Controller
             ->latest('received_at')
             ->get();
 
-        $vouchers = Voucher::query()->visibleTo($user)->where('customer_id', $customer->id)
+        $allVouchers = Voucher::query()->visibleTo($user)->where('customer_id', $customer->id)
             ->where('status', '!=', VoucherStatus::Voided)
-            ->get()
-            ->groupBy('receipt_id');
+            ->with(['receipt:id,folio', 'delivery:id,folio'])
+            ->orderBy('issued_at')
+            ->orderBy('id')
+            ->get();
+        $vouchers = $allVouchers->groupBy('receipt_id');
 
         $rows = $receipts->map(function (Receipt $r) use ($vouchers, $billing, $canSeeMoney) {
             $own = $vouchers->get($r->id, collect());
@@ -67,8 +72,8 @@ class CustomerController extends Controller
                 'warehouse' => $r->warehouse->name,
                 'units_count' => $r->units_count,
                 'billed' => $canSeeMoney ? (float) $own->sum('total') : null,
-                'paid' => $canSeeMoney ? (float) $own->where('status', VoucherStatus::Paid)->sum('total') : null,
-                'pending' => $canSeeMoney ? (float) $own->where('status', VoucherStatus::Pending)->sum('total') : null,
+                'paid' => $canSeeMoney ? round((float) $own->sum('paid_amount'), 2) : null,
+                'pending' => $canSeeMoney ? round((float) $own->sum('balance'), 2) : null,
                 'accruing' => $canSeeMoney && $r->status !== ReceiptStatus::Finished ? $billing->storageAccrual($r)['pending_total'] : ($canSeeMoney ? 0.0 : null),
             ];
         });
@@ -77,6 +82,17 @@ class CustomerController extends Controller
             'customer' => $customer,
             'receipts' => $rows,
             'canSeeMoney' => $canSeeMoney,
+            // Oldest first: the order in which a payment is applied.
+            'outstanding' => $canSeeMoney
+                ? $allVouchers->filter(fn (Voucher $v) => in_array($v->status, VoucherStatus::outstanding(), true))->values()
+                : [],
+            'payments' => $canSeeMoney
+                ? Payment::query()->visibleTo($user)->where('customer_id', $customer->id)
+                    ->with(['user:id,name', 'allocations.voucher:id,folio,total,paid_amount,status'])
+                    ->latest('paid_at')->latest('id')->limit(20)->get()
+                : [],
+            'paymentMethods' => PaymentMethod::options(),
+            'canCollect' => $user->can('vouchers.collect'),
         ]);
     }
 

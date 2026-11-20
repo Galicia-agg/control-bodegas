@@ -139,7 +139,8 @@ export type DeliveryStatus =
     | 'en_ruta'
     | 'entregada'
     | 'cancelada';
-export type VoucherStatus = 'pendiente' | 'pagado' | 'anulado';
+export type VoucherStatus = 'pendiente' | 'abonado' | 'pagado' | 'anulado';
+export type PaymentMethod = 'efectivo' | 'transferencia' | 'cheque' | 'tarjeta';
 
 export type Carrier = {
     id: number;
@@ -156,7 +157,32 @@ export type VoucherSummary = {
     id: number;
     folio: string;
     total: string;
+    paid_amount?: string;
+    balance?: number;
     status: VoucherStatus;
+};
+
+export type Payment = {
+    id: number;
+    folio: string;
+    amount: string;
+    method: PaymentMethod;
+    reference: string | null;
+    paid_at: string;
+    notes?: string | null;
+    customer?: Option & { tax_id?: string | null; address?: string | null };
+    user?: Option;
+    allocations?: PaymentAllocation[];
+};
+
+export type PaymentAllocation = {
+    id: number;
+    amount: string;
+    payment?: Payment;
+    voucher?: VoucherSummary & {
+        issued_at?: string;
+        receipt?: { id: number; folio: string };
+    };
 };
 
 export type VoucherLine = {
@@ -172,11 +198,11 @@ export type Voucher = {
     id: number;
     folio: string;
     total: string;
+    paid_amount: string;
+    balance: number;
     status: VoucherStatus;
     issued_at: string;
     paid_at: string | null;
-    payment_method: string | null;
-    payment_reference: string | null;
     customer: Option & { tax_id?: string | null; address?: string | null };
     receipt: {
         id: number;
@@ -190,8 +216,8 @@ export type Voucher = {
         recipient_name: string;
     } | null;
     user: Option;
-    collector: Option | null;
     lines?: VoucherLine[];
+    allocations?: PaymentAllocation[];
 };
 
 export type Delivery = {
