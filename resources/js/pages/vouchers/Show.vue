@@ -9,7 +9,12 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { usePermissions } from '@/composables/usePermissions';
-import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
+import {
+    formatCurrency,
+    formatDateTime,
+    formatNumber,
+    formatUnitPrice,
+} from '@/lib/format';
 import { pay as payRoute } from '@/routes/vouchers';
 import { index, show } from '@/routes/vouchers';
 import { show as receiptShow } from '@/routes/receipts';
@@ -224,7 +229,7 @@ const subtotals = computed(() => {
                                 {{ formatNumber(line.quantity) }}
                             </td>
                             <td class="px-3 py-3 text-right tabular">
-                                {{ formatCurrency(line.unit_price) }}
+                                {{ formatUnitPrice(line.unit_price) }}
                             </td>
                             <td class="px-6 py-3 text-right tabular">
                                 {{ formatCurrency(line.amount) }}

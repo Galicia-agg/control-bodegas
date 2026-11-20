@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { usePermissions } from '@/composables/usePermissions';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import { advance, cancel, index, show } from '@/routes/deliveries';
 import { show as receiptShow } from '@/routes/receipts';
 import { show as voucherShow } from '@/routes/vouchers';
@@ -216,6 +216,21 @@ const statusError = computed(
                     <span class="text-sm text-muted-foreground">{{
                         u.description
                     }}</span>
+                    <span
+                        v-if="u.pivot?.pieces"
+                        class="ml-auto text-sm tabular"
+                        :class="
+                            u.pieces && u.pivot.pieces < u.pieces
+                                ? 'font-medium'
+                                : 'text-muted-foreground'
+                        "
+                    >
+                        {{ formatNumber(u.pivot.pieces) }}
+                        <template v-if="u.pieces && u.pivot.pieces < u.pieces">
+                            de {{ formatNumber(u.pieces) }}
+                        </template>
+                        pza
+                    </span>
                 </li>
             </ul>
         </article>

@@ -4,14 +4,16 @@ namespace App\Services;
 
 use App\Enums\RateService;
 use App\Enums\StorageUnitStatus;
+use App\Enums\VoucherStatus;
 use App\Models\Rate;
 use App\Models\Receipt;
 use App\Models\StorageUnit;
+use App\Models\VoucherLine;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type Line array{unit_id: int, code: string, type: string, stored: bool, days: int, free_days: int, billable_days: int, rate: float|null, amount: float}
+ * @phpstan-type Line array{unit_id: int, code: string, type: string, stored: bool, days: int, free_days: int, billable_days: int, rate: float|null, amount: float, pieces: int|null, total_pieces: int|null}
  * @phpstan-type Accrual array{lines: list<Line>, total: float, pending_total: float, missing_rates: int}
  * @phpstan-type VoucherLineData array{concept: RateService, description: string, quantity: float, unit_price: float, amount: float, storage_unit_id: int|null}
  */
@@ -26,7 +28,8 @@ class BillingService
      * `$asOf` while it is still stored. Free days are not charged.
      *
      * `pending_total` covers the units still stored; delivered units were
-     * already charged on their delivery voucher.
+     * already charged on their delivery voucher. A unit that released part of
+     * its pieces only shows the share of the pieces still stored.
      *
      * @return Accrual
      */
@@ -54,7 +57,14 @@ class BillingService
                 $missing++;
             }
 
-            $lines[] = $this->storageLine($unit, $receipt->received_at, $until, $rate);
+            $line = $this->storageLine($unit, $receipt->received_at, $until, $rate);
+
+            if ($stored && $unit->pieces && $unit->delivered_pieces > 0) {
+                $line['amount'] = round($line['amount'] * $unit->remaining_pieces / $unit->pieces, 2);
+                $line['pieces'] = $unit->remaining_pieces;
+            }
+
+            $lines[] = $line;
         }
 
         return [
@@ -69,10 +79,16 @@ class BillingService
      * Voucher lines for releasing units from the warehouse: storage and
      * handling per billable unit, plus the home-delivery fee when applicable.
      *
+     * When only part of a unit's pieces leave, storage and handling are
+     * charged in proportion to those pieces (per-piece price). The release
+     * that empties the unit charges whatever handling is left, so the unit
+     * pays its full handling exactly once.
+     *
      * @param  Collection<int, StorageUnit>  $billable  Units without contents that leave.
+     * @param  array<int, int|null>  $pieces  Pieces leaving per unit; missing = all remaining.
      * @return list<VoucherLineData>
      */
-    public function releaseLines(Receipt $receipt, Collection $billable, CarbonInterface $at, bool $home, ?float $feeOverride = null): array
+    public function releaseLines(Receipt $receipt, Collection $billable, CarbonInterface $at, bool $home, ?float $feeOverride = null, array $pieces = []): array
     {
         $storage = $this->activeRates($receipt->customer_id, RateService::Storage);
         $handling = $this->activeRates($receipt->customer_id, RateService::Handling);
@@ -81,6 +97,13 @@ class BillingService
         foreach ($billable as $unit) {
             $rate = $this->resolve($storage, $unit->type->value);
             $line = $this->storageLine($unit, $receipt->received_at, $at, $rate);
+            $taking = $pieces[$unit->id] ?? $unit->remaining_pieces;
+
+            if ($unit->pieces && $taking !== null && $taking < $unit->pieces) {
+                array_push($lines, ...$this->partialLines($unit, $line, $taking, $this->resolve($handling, $unit->type->value)));
+
+                continue;
+            }
 
             $lines[] = [
                 'concept' => RateService::Storage,
@@ -127,6 +150,65 @@ class BillingService
         }
 
         return $lines;
+    }
+
+    /**
+     * Storage and handling lines for part of a unit's pieces.
+     *
+     * @param  Line  $line  Storage of the whole unit up to the release.
+     * @return list<VoucherLineData>
+     */
+    private function partialLines(StorageUnit $unit, array $line, int $taking, ?Rate $handlingRate): array
+    {
+        $total = (int) $unit->pieces;
+        $share = sprintf('%s de %s pza', number_format($taking), number_format($total));
+        $perPiece = $line['rate'] !== null ? $line['billable_days'] * $line['rate'] / $total : 0.0;
+
+        $lines = [[
+            'concept' => RateService::Storage,
+            'description' => sprintf(
+                'Almacenaje %s (%s): %d día(s)%s%s',
+                $unit->code,
+                $share,
+                $line['days'],
+                $line['free_days'] > 0 ? ", {$line['free_days']} libre(s)" : '',
+                $line['rate'] === null ? ' — sin tarifa' : '',
+            ),
+            'quantity' => (float) $taking,
+            'unit_price' => round($perPiece, 4),
+            'amount' => round($perPiece * $taking, 2),
+            'storage_unit_id' => $unit->id,
+        ]];
+
+        if ($handlingRate !== null) {
+            $full = (float) $handlingRate->amount;
+            $amount = $taking >= (int) $unit->remaining_pieces
+                ? max(0.0, round($full - $this->handlingCharged($unit), 2))
+                : round($full * $taking / $total, 2);
+
+            $lines[] = [
+                'concept' => RateService::Handling,
+                'description' => "Manejo de carga {$unit->code} ({$share})",
+                'quantity' => (float) $taking,
+                'unit_price' => round($full / $total, 4),
+                'amount' => $amount,
+                'storage_unit_id' => $unit->id,
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Handling already charged for a unit on vouchers that were not voided.
+     */
+    private function handlingCharged(StorageUnit $unit): float
+    {
+        return (float) VoucherLine::query()
+            ->where('storage_unit_id', $unit->id)
+            ->where('concept', RateService::Handling)
+            ->whereHas('voucher', fn ($q) => $q->where('status', '!=', VoucherStatus::Voided))
+            ->sum('amount');
     }
 
     /**
@@ -198,6 +280,8 @@ class BillingService
             'billable_days' => $billable,
             'rate' => $rate ? (float) $rate->amount : null,
             'amount' => $rate ? round($billable * (float) $rate->amount, 2) : 0.0,
+            'pieces' => $unit->pieces,
+            'total_pieces' => $unit->pieces,
         ];
     }
 }

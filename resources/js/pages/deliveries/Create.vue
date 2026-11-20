@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatNumber } from '@/lib/format';
 import { show as receiptShow } from '@/routes/receipts';
 import { store } from '@/routes/deliveries';
 import type { Carrier, Option } from '@/types';
@@ -22,6 +22,8 @@ type Unit = {
     code: string;
     description: string | null;
     location: string | null;
+    pieces: number | null;
+    remaining_pieces: number | null;
     estimate: number | null;
 };
 
@@ -37,6 +39,7 @@ const props = defineProps<{
 
 const form = useForm({
     unit_ids: [] as number[],
+    pieces: {} as Record<number, number | ''>,
     type: 'retiro',
     recipient_name: '',
     recipient_document: '',
@@ -49,6 +52,14 @@ const form = useForm({
     payment_method: props.paymentMethods[0]?.value ?? 'efectivo',
     payment_reference: '',
 });
+
+const pieceErrors = computed(() =>
+    Object.fromEntries(
+        Object.entries(form.errors as Record<string, string>).filter(([key]) =>
+            key.startsWith('pieces.'),
+        ),
+    ),
+);
 
 const byParent = computed(() => {
     const map = new Map<number | null, Unit[]>();
@@ -97,15 +108,46 @@ const toggle = (id: number, checked: boolean) => {
         : form.unit_ids.filter((i) => i !== id);
 };
 
+// A ticked line without contents and with a piece count may leave partially.
+const canSplit = (unit: Unit) =>
+    unit.remaining_pieces !== null &&
+    unit.remaining_pieces > 0 &&
+    !(byParent.value.get(unit.id) ?? []).length &&
+    form.unit_ids.includes(unit.id);
+
+const piecesOf = (unit: Unit) => {
+    const value = form.pieces[unit.id];
+
+    return canSplit(unit) && value !== '' && value !== undefined
+        ? Math.min(Number(value), unit.remaining_pieces ?? 0)
+        : unit.remaining_pieces;
+};
+
+const isPartial = (unit: Unit) =>
+    canSplit(unit) &&
+    unit.remaining_pieces !== null &&
+    (piecesOf(unit) ?? 0) < unit.remaining_pieces;
+
+// Charges are proportional to the pieces that leave.
+const estimateOf = (unit: Unit) =>
+    unit.estimate === null
+        ? null
+        : isPartial(unit)
+          ? (unit.estimate * (piecesOf(unit) ?? 0)) /
+            (unit.remaining_pieces ?? 1)
+          : unit.estimate;
+
 const allIds = computed(() => props.units.map((u) => u.id));
 const everythingSelected = computed(
-    () => released.value.size === props.units.length,
+    () =>
+        released.value.size === props.units.length &&
+        !props.units.some((u) => isPartial(u)),
 );
 
 const estimatedUnits = computed(() =>
     props.units
         .filter((u) => released.value.has(u.id))
-        .reduce((sum, u) => sum + (u.estimate ?? 0), 0),
+        .reduce((sum, u) => sum + (estimateOf(u) ?? 0), 0),
 );
 
 const home = computed(() => form.type === 'domicilio');
@@ -135,6 +177,12 @@ watch(
 const submit = () => {
     form.transform((data) => ({
         ...data,
+        // Only lines that leave partially; the rest go out whole.
+        pieces: Object.fromEntries(
+            props.units
+                .filter((u) => isPartial(u))
+                .map((u) => [u.id, piecesOf(u)]),
+        ),
         carrier_id: data.carrier_id || null,
         delivery_fee: data.delivery_fee === '' ? null : data.delivery_fee,
     }));
@@ -160,7 +208,8 @@ const submit = () => {
                     <h2 class="font-semibold">¿Qué sale de la bodega?</h2>
                     <p class="text-sm text-muted-foreground">
                         Marca las unidades. Al marcar una que contiene otras,
-                        salen todas.
+                        salen todas. En las líneas con piezas puedes indicar
+                        cuántas salen; el resto queda en bodega.
                     </p>
                 </div>
                 <div class="flex gap-2">
@@ -213,12 +262,62 @@ const submit = () => {
                         <span class="text-sm text-muted-foreground">{{
                             unit.description
                         }}</span>
+                        <span
+                            v-if="unit.remaining_pieces !== null"
+                            class="text-xs text-muted-foreground tabular"
+                        >
+                            {{ formatNumber(unit.remaining_pieces) }}
+                            <template
+                                v-if="unit.remaining_pieces !== unit.pieces"
+                            >
+                                de {{ formatNumber(unit.pieces) }}
+                            </template>
+                            pza en bodega
+                        </span>
                     </Label>
-                    <span
-                        v-if="unit.estimate !== null"
-                        class="text-sm text-muted-foreground tabular"
-                        >≈ {{ formatCurrency(unit.estimate) }}</span
+                    <div
+                        v-if="canSplit(unit)"
+                        class="flex items-center gap-2"
+                        @click.stop
                     >
+                        <label
+                            :for="`pieces-${unit.id}`"
+                            class="text-xs text-muted-foreground"
+                            >Piezas</label
+                        >
+                        <Input
+                            :id="`pieces-${unit.id}`"
+                            :model-value="
+                                form.pieces[unit.id] ??
+                                unit.remaining_pieces ??
+                                ''
+                            "
+                            type="number"
+                            min="1"
+                            :max="unit.remaining_pieces ?? undefined"
+                            step="1"
+                            inputmode="numeric"
+                            class="h-8 w-24 text-right"
+                            :aria-invalid="!!pieceErrors[`pieces.${unit.id}`]"
+                            @update:model-value="
+                                (v) =>
+                                    (form.pieces[unit.id] =
+                                        v === '' ? '' : Number(v))
+                            "
+                        />
+                    </div>
+                    <span
+                        v-if="estimateOf(unit) !== null"
+                        class="w-24 text-right text-sm text-muted-foreground tabular"
+                        >≈ {{ formatCurrency(estimateOf(unit)) }}</span
+                    >
+                </li>
+                <li
+                    v-for="(message, key) in pieceErrors"
+                    :key="key"
+                    class="px-4 py-2 text-sm text-destructive"
+                >
+                    {{ message }}
                 </li>
             </ul>
         </section>

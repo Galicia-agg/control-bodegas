@@ -19,6 +19,17 @@ export const formatNumber = (value: string | number | null | undefined) =>
 export const formatCurrency = (value: string | number | null | undefined) =>
     currencyFmt.format(Number(value ?? 0));
 
+const unitPriceFmt = new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency: CURRENCY,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+});
+
+/** Prices per piece may need up to four decimals. */
+export const formatUnitPrice = (value: string | number | null | undefined) =>
+    unitPriceFmt.format(Number(value ?? 0));
+
 export const formatCompactCurrency = (
     value: string | number | null | undefined,
 ) => compactCurrencyFmt.format(Number(value ?? 0));

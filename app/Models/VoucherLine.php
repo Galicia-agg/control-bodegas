@@ -21,7 +21,7 @@ class VoucherLine extends Model
         return [
             'concept' => RateService::class,
             'quantity' => 'decimal:2',
-            'unit_price' => 'decimal:2',
+            'unit_price' => 'decimal:4',
             'amount' => 'decimal:2',
         ];
     }

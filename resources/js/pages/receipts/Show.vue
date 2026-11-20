@@ -225,11 +225,19 @@ const totals = computed(() => {
                                 {{ unit.description ?? '—' }}
                             </td>
                             <td class="px-3 py-3 text-right tabular">
-                                {{
-                                    unit.pieces
-                                        ? formatNumber(unit.pieces)
-                                        : '—'
-                                }}
+                                <template v-if="unit.pieces">
+                                    {{ formatNumber(unit.remaining_pieces) }}
+                                    <span
+                                        v-if="
+                                            unit.remaining_pieces !==
+                                            unit.pieces
+                                        "
+                                        class="block text-xs text-muted-foreground"
+                                        >de
+                                        {{ formatNumber(unit.pieces) }}</span
+                                    >
+                                </template>
+                                <template v-else>—</template>
                             </td>
                             <td class="px-3 py-3 text-right tabular">
                                 {{
@@ -248,8 +256,15 @@ const totals = computed(() => {
                             <td class="px-3 py-3">
                                 {{ unit.location ?? '—' }}
                             </td>
-                            <td class="px-6 py-3 capitalize">
-                                {{ unit.status }}
+                            <td class="px-6 py-3">
+                                {{
+                                    unit.status === 'almacenado' &&
+                                    unit.delivered_pieces > 0
+                                        ? 'Almacenado (parcial)'
+                                        : unit.status === 'almacenado'
+                                          ? 'Almacenado'
+                                          : 'Entregado'
+                                }}
                             </td>
                         </tr>
                     </tbody>
@@ -387,6 +402,17 @@ const totals = computed(() => {
                                     class="font-mono text-xs text-muted-foreground"
                                 >
                                     {{ line.code }}
+                                    <template
+                                        v-if="
+                                            line.stored &&
+                                            line.total_pieces &&
+                                            line.pieces !== line.total_pieces
+                                        "
+                                    >
+                                        · {{ formatNumber(line.pieces) }} de
+                                        {{ formatNumber(line.total_pieces) }}
+                                        pza
+                                    </template>
                                 </p>
                             </td>
                             <td class="px-3 py-3 text-right tabular">

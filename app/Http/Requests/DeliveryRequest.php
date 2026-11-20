@@ -26,6 +26,8 @@ class DeliveryRequest extends FormRequest
         return [
             'unit_ids' => ['required', 'array', 'min:1'],
             'unit_ids.*' => ['integer', 'distinct'],
+            'pieces' => ['nullable', 'array'],
+            'pieces.*' => ['nullable', 'integer', 'min:1'],
             'type' => ['required', Rule::enum(DeliveryType::class)],
             'recipient_name' => ['required', 'string', 'max:150'],
             'recipient_document' => ['nullable', 'string', 'max:40'],
@@ -59,6 +61,7 @@ class DeliveryRequest extends FormRequest
     {
         return [
             'unit_ids' => 'unidades',
+            'pieces.*' => 'piezas',
             'type' => 'tipo de entrega',
             'recipient_name' => 'nombre de quien recibe',
             'recipient_document' => 'documento',

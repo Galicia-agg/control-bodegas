@@ -65,7 +65,7 @@ class Delivery extends Model
      */
     public function units(): BelongsToMany
     {
-        return $this->belongsToMany(StorageUnit::class, 'delivery_units');
+        return $this->belongsToMany(StorageUnit::class, 'delivery_units')->withPivot('pieces');
     }
 
     /**

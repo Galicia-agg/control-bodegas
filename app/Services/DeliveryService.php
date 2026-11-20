@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @phpstan-type DeliveryData array{unit_ids: array<int, int|string>, type: string, recipient_name: string, recipient_document?: string|null, notes?: string|null, carrier_id?: int|string|null, destination_address?: string|null, destination_phone?: string|null, delivery_fee?: float|int|string|null, paid?: bool, payment_method?: string|null, payment_reference?: string|null}
+ * @phpstan-type DeliveryData array{unit_ids: array<int, int|string>, pieces?: array<int|string, int|string|null>|null, type: string, recipient_name: string, recipient_document?: string|null, notes?: string|null, carrier_id?: int|string|null, destination_address?: string|null, destination_phone?: string|null, delivery_fee?: float|int|string|null, paid?: bool, payment_method?: string|null, payment_reference?: string|null}
  */
 class DeliveryService
 {
@@ -49,11 +49,14 @@ class DeliveryService
             $now = now();
             $home = $data['type'] === DeliveryType::Home->value;
 
-            $release = $this->expandSelection($units, $children, array_values(array_map('intval', $data['unit_ids'])));
+            $selected = array_values(array_map('intval', $data['unit_ids']));
+            $release = $this->expandSelection($units, $children, $selected);
 
             if ($release->isEmpty()) {
                 throw ValidationException::withMessages(['unit_ids' => 'Selecciona al menos una unidad que siga almacenada.']);
             }
+
+            $take = $this->piecesToTake($release, $children, $selected, $data['pieces'] ?? []);
 
             $billable = $release->filter(fn (StorageUnit $u) => ! $children->has($u->id))->values();
             $lines = $this->billing->releaseLines(
@@ -62,6 +65,7 @@ class DeliveryService
                 $now,
                 $home,
                 isset($data['delivery_fee']) && $data['delivery_fee'] !== '' ? (float) $data['delivery_fee'] : null,
+                $take,
             );
 
             $delivery = Delivery::create([
@@ -80,10 +84,23 @@ class DeliveryService
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            $delivery->units()->attach($release->pluck('id')->all());
+            $delivery->units()->attach($release->mapWithKeys(fn (StorageUnit $u) => [$u->id => ['pieces' => $take[$u->id] ?? null]])->all());
 
             foreach ($release as $unit) {
-                $unit->update(['status' => StorageUnitStatus::Delivered, 'delivered_at' => $now]);
+                $pieces = $take[$unit->id] ?? null;
+
+                if ($pieces !== null && $pieces < $unit->remaining_pieces) {
+                    // Partial: the rest of the line stays in the warehouse.
+                    $unit->update(['delivered_pieces' => $unit->delivered_pieces + $pieces]);
+
+                    continue;
+                }
+
+                $unit->update([
+                    'status' => StorageUnitStatus::Delivered,
+                    'delivered_at' => $now,
+                    'delivered_pieces' => $unit->pieces ?? 0,
+                ]);
             }
 
             $this->closeEmptyParents($units, $children, $now);
@@ -167,8 +184,15 @@ class DeliveryService
             $units = $receipt->units()->lockForUpdate()->get()->keyBy('id');
             $children = $units->groupBy('parent_id');
 
-            foreach ($delivery->units as $unit) {
-                $units[$unit->id]->update(['status' => StorageUnitStatus::Stored, 'delivered_at' => null]);
+            $released = DB::table('delivery_units')->where('delivery_id', $delivery->id)->pluck('pieces', 'storage_unit_id');
+
+            foreach ($released as $unitId => $pieces) {
+                $unit = $units[$unitId];
+                $unit->update([
+                    'status' => StorageUnitStatus::Stored,
+                    'delivered_at' => null,
+                    'delivered_pieces' => $pieces === null ? 0 : max(0, $unit->delivered_pieces - (int) $pieces),
+                ]);
             }
 
             // A container closed automatically reopens when any content returns.
@@ -227,6 +251,48 @@ class DeliveryService
     }
 
     /**
+     * How many pieces of each released unit leave.
+     *
+     * A line ticked directly, without contents and with a piece count, may
+     * release only part of its remaining pieces; everything else leaves whole
+     * (its remaining pieces). Units without a piece count map to null.
+     *
+     * @param  Collection<int, StorageUnit>  $release
+     * @param  Collection<int|string, EloquentCollection<int, StorageUnit>>  $children
+     * @param  list<int>  $selected
+     * @param  array<int|string, int|string|null>  $requested
+     * @return array<int, int|null>
+     */
+    private function piecesToTake(Collection $release, Collection $children, array $selected, array $requested): array
+    {
+        $take = [];
+
+        foreach ($release as $unit) {
+            $take[$unit->id] = $unit->remaining_pieces;
+            $value = $requested[$unit->id] ?? null;
+
+            if ($value === null || $value === '' || ! in_array($unit->id, $selected, true)) {
+                continue;
+            }
+
+            $value = (int) $value;
+            $key = "pieces.{$unit->id}";
+
+            if ($unit->pieces === null || $children->has($unit->id)) {
+                throw ValidationException::withMessages([$key => "La unidad {$unit->code} solo puede entregarse completa."]);
+            }
+
+            if ($value < 1 || $value > $unit->remaining_pieces) {
+                throw ValidationException::withMessages([$key => "La unidad {$unit->code} tiene {$unit->remaining_pieces} pieza(s) disponibles."]);
+            }
+
+            $take[$unit->id] = $value;
+        }
+
+        return $take;
+    }
+
+    /**
      * A unit whose contents have all left is closed with them.
      *
      * @param  Collection<int, StorageUnit>  $units
@@ -254,9 +320,10 @@ class DeliveryService
     private function refreshReceiptStatus(Receipt $receipt, Collection $units): void
     {
         $delivered = $units->filter(fn (StorageUnit $u) => $u->status === StorageUnitStatus::Delivered)->count();
+        $started = $units->contains(fn (StorageUnit $u) => $u->delivered_pieces > 0);
 
         $receipt->update(['status' => match (true) {
-            $delivered === 0 => ReceiptStatus::Active,
+            $delivered === 0 && ! $started => ReceiptStatus::Active,
             $delivered === $units->count() => ReceiptStatus::Finished,
             default => ReceiptStatus::Partial,
         }]);

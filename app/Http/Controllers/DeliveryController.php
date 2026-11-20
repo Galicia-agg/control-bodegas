@@ -80,6 +80,8 @@ class DeliveryController extends Controller
                 'type' => $u->type->value,
                 'code' => $u->code,
                 'description' => $u->description,
+                'pieces' => $u->pieces,
+                'remaining_pieces' => $u->remaining_pieces,
                 'location' => $u->location,
                 'estimate' => $estimates[$u->id] ?? null,
             ]),

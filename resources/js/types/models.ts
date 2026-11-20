@@ -48,11 +48,15 @@ export type StorageUnit = {
     code: string;
     description: string | null;
     pieces: number | null;
+    delivered_pieces: number;
+    remaining_pieces: number | null;
     weight_kg: string | null;
     volume_m3: string | null;
     location: string | null;
     status: 'almacenado' | 'entregado';
     delivered_at: string | null;
+    /** Pieces taken by a delivery, when loaded through it. */
+    pivot?: { pieces: number | null };
 };
 
 export type Receipt = {
@@ -124,6 +128,8 @@ export type AccrualLine = {
     billable_days: number;
     rate: number | null;
     amount: number;
+    pieces: number | null;
+    total_pieces: number | null;
 };
 
 export type Accrual = {
